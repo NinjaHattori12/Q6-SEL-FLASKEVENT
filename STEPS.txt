@@ -1,0 +1,165 @@
+Q6. Selenium Test Case Design for Flask App (15 Marks)
+ For the event registration system: 
+● Design test cases using Selenium 
+● Test form validation and user input 
+● Report errors/issues found
+
+
+
+Step 1 — Install dependencies
+Open your terminal and run:
+
+pip install selenium pytest pytest-html webdriver-manager
+
+webdriver-manager automatically downloads the correct ChromeDriver — no manual download needed.
+
+Step 2 — Project structure
+
+event_registration/
+├── app.py                  ← your Flask app
+├── templates/
+│   └── register.html
+└── tests/
+    ├── __init__.py
+    ├── conftest.py         ← shared setup/teardown
+    └── test_registration.py
+
+COPY PASTE ALL THE FILES
+
+
+Part 4 — Running the Tests
+
+Open a second PowerShell window and run:
+
+cd event_registration
+python app.py
+
+# Flask starts on http://127.0.0.1:5000
+Keep this window open — do not close it.
+
+
+Step 5 — Run the tests (in your first PowerShell window)
+
+cd "C:\Users\PRANJAL MANJAREKAR\event_registration"
+pytest tests/test_registration.py -v --html=report.html --self-contained-html
+
+
+Step 6 — View the HTML report
+start report.html
+
+
+
+****Terminal 2 — run tests:
+
+{ # Run all tests with HTML report
+  pytest tests/ -v --html=report.html --self-contained-html
+
+  # Run a single test class
+  pytest tests/test_registration.py::TestEmailValidation -v
+
+  # Run with parametrize visible
+  pytest tests/ -v -s } ******
+
+View the report: Open report.html in your browser — it shows pass/fail for every test with timestamps.
+
+
+To create the empty __init__.py, just run:
+
+touch tests/__init__.py
+
+
+Then run everything with:
+pytest tests/test_registration.py -v --html=report.html --self-contained-html
+
+
+**********************************************************************************
+FOR ERROR OF PYTEST NOT RECOGNIZED
+
+Fix — run pytest via Python directly
+python -m pytest tests/ -v --html=report.html --self-contained-html
+
+If that also fails, try finding where it installed:
+python -m pytest --version
+
+Permanent fix (optional) — add pytest to PATH
+Run this in PowerShell:
+$env:PATH += ";C:\Users\PRANJAL MANJAREKAR\AppData\Roaming\Python\Python314\Scripts"
+
+Then you can use pytest directly:
+pytest tests/ -v --html=report.html --self-contained-html
+
+To make it permanent (survive after closing PowerShell):
+[Environment]::SetEnvironmentVariable("PATH", $env:PATH + ";C:\Users\PRANJAL MANJAREKAR\AppData\Roaming\Python\Python314\Scripts", "User")
+
+Recommended — just use this every time
+python -m pytest tests/ -v --html=report.html --self-contained-html
+
+
+*********************************************************************************
+
+WHEN 12 PASS 7 FAIL The failures are actually bugs in the app, not bugs in the tests. Let me fix all 3 issues:
+
+Problem 1 — StaleElementReferenceException (TC-04 Email tests)
+Cause: After clicking submit, Flask reloads the page, so the old email_field reference dies. Fix: re-find the element after the click.
+
+Problem 2 — test_future_date_accepted fails
+Cause: The word "error" appears inside the HTML <style> tag (border-color) so the assert always fails.
+
+Problem 3 — test_duplicate_email_rejected fails
+Cause: The app's registered_emails list resets between requests because the second submission goes through a fresh page load losing the first registration in memory.
+Fix: the app needs to persist across the loop — actually this is fine, but the duplicate check in app.py has a bug where after success it redirects and the email check doesn't fire properly.
+
+
+Fix all 3 — replace TestEmailValidation, TestDateValidation, and TestDuplicateRegistration in your test_registration.py
+MEANS EDIT 8TEST CASE FILE1 WITH 468 TEST FILE
+
+
+THEN RUN AGAIN
+IF PYTEST ERROR
+python -m pytest tests/ -v --html=report.html --self-contained-html
+
+OR
+
+pytest tests/test_registration.py -v --html=report.html --self-contained-html
+
+***********************************************************************************
+
+
+WHEN 18 PASS 1 FAIL
+
+The problem in app.py
+The registered_emails = [] list is defined inside the module but Flask's debug mode with the reloader can cause it to reset. Fix it by using a proper module-level set and ensuring it persists correctly.
+
+
+EDIT app.py MEANS REPLACE IT WITH APP2py
+
+ Now restart Flask and rerun tests
+
+stop Flask (Ctrl+C) then restart:
+python app.py
+
+You should see:
+ * Running on http://127.0.0.1:5000
+ * Debug mode: on
+WARNING: use_reloader=False
+
+
+ON DIFF TERMINAL
+run tests:
+
+python -m pytest tests/ -v --html=report.html --self-contained-html
+
+Your HTML report is ready at:
+C:\Users\PRANJAL MANJAREKAR\event_registration\report.html
+Open it with:
+start report.html
+
+***********************************************************************************
+
+Option 2 — Generate a text report automatically
+Run this command:
+
+python -m pytest tests/ -v --tb=short 2>&1 | Tee-Object -FilePath test_report.txt
+
+This saves the full terminal output into test_report.txt automatically.
+

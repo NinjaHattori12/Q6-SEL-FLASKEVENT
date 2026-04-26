@@ -1,0 +1,67 @@
+from flask import Flask, render_template, request, redirect, url_for, flash
+from datetime import date
+
+app = Flask(__name__)
+app.secret_key = "selenium_test_key"
+
+# In-memory storage (no database needed)
+registered_emails = []
+
+@app.route("/")
+def home():
+    return redirect(url_for("register"))
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    today = date.today().isoformat()
+    errors = {}
+    success = False
+
+    if request.method == "POST":
+        name       = request.form.get("name", "").strip()
+        email      = request.form.get("email", "").strip()
+        phone      = request.form.get("phone", "").strip()
+        event_date = request.form.get("event_date", "").strip()
+
+        # ── Validation ──────────────────────────────────────────
+
+        # Name validation
+        if not name:
+            errors["name"] = "Name is required."
+        elif len(name) < 2:
+            errors["name"] = "Name must be at least 2 characters."
+
+        # Email validation
+        if not email:
+            errors["email"] = "Email is required."
+        elif "@" not in email or "." not in email.split("@")[-1]:
+            errors["email"] = "Enter a valid email address."
+        elif email in registered_emails:
+            errors["email"] = "This email is already registered."
+
+        # Phone validation
+        if not phone:
+            errors["phone"] = "Phone number is required."
+        elif not phone.isdigit():
+            errors["phone"] = "Phone number must contain digits only."
+        elif len(phone) != 10:
+            errors["phone"] = "Phone number must be exactly 10 digits."
+
+        # Date validation
+        if not event_date:
+            errors["event_date"] = "Event date is required."
+        elif event_date < today:
+            errors["event_date"] = "Event date cannot be in the past."
+
+        # ── If no errors, register ───────────────────────────────
+        if not errors:
+            registered_emails.append(email)
+            success = True
+
+    return render_template("register.html",
+                           today=today,
+                           errors=errors,
+                           success=success)
+
+if __name__ == "__main__":
+    app.run(debug=True)

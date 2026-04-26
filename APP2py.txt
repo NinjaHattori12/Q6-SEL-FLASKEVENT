@@ -1,0 +1,68 @@
+from flask import Flask, render_template, request
+from datetime import date
+
+app = Flask(__name__)
+app.secret_key = "selenium_test_key"
+
+# Module-level set — persists as long as Flask is running
+registered_emails = set()
+
+@app.route("/")
+def home():
+    from flask import redirect, url_for
+    return redirect(url_for("register"))
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    today = date.today().isoformat()
+    errors = {}
+    success = False
+
+    if request.method == "POST":
+        name       = request.form.get("name", "").strip()
+        email      = request.form.get("email", "").strip().lower()
+        phone      = request.form.get("phone", "").strip()
+        event_date = request.form.get("event_date", "").strip()
+
+        # ── Name validation ──────────────────────────────────────
+        if not name:
+            errors["name"] = "Name is required."
+        elif len(name) < 2:
+            errors["name"] = "Name must be at least 2 characters."
+
+        # ── Email validation ─────────────────────────────────────
+        if not email:
+            errors["email"] = "Email is required."
+        elif "@" not in email or "." not in email.split("@")[-1]:
+            errors["email"] = "Enter a valid email address."
+        elif email in registered_emails:
+            errors["email"] = "This email is already registered."
+
+        # ── Phone validation ─────────────────────────────────────
+        if not phone:
+            errors["phone"] = "Phone number is required."
+        elif not phone.isdigit():
+            errors["phone"] = "Phone number must contain digits only."
+        elif len(phone) != 10:
+            errors["phone"] = "Phone number must be exactly 10 digits."
+
+        # ── Date validation ──────────────────────────────────────
+        if not event_date:
+            errors["event_date"] = "Event date is required."
+        elif event_date < today:
+            errors["event_date"] = "Event date cannot be in the past."
+
+        # ── Save if no errors ────────────────────────────────────
+        if not errors:
+            registered_emails.add(email)   # add to set
+            success = True
+            print(f"[INFO] Registered: {email} | Total: {len(registered_emails)}")
+
+    return render_template("register.html",
+                           today=today,
+                           errors=errors,
+                           success=success)
+
+if __name__ == "__main__":
+    # use_reloader=False prevents the reloader from resetting the in-memory set
+    app.run(debug=True, use_reloader=False)

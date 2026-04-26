@@ -1,0 +1,24 @@
+
+
+import pytest
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+
+BASE_URL = "http://127.0.0.1:5000"
+
+@pytest.fixture(scope="function")
+def driver():
+    """Launch Chrome browser for each test, quit when done."""
+    options = webdriver.ChromeOptions()
+    # Uncomment below line to run headless (no visible browser window):
+    # options.add_argument("--headless")
+    
+    service = Service(ChromeDriverManager().install())
+    browser = webdriver.Chrome(service=service, options=options)
+    browser.implicitly_wait(5)   # wait up to 5s for elements to appear
+    browser.maximize_window()
+    
+    yield browser               # test runs here
+    
+    browser.quit()              # cleanup after each test

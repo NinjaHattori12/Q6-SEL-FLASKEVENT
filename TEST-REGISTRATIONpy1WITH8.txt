@@ -1,0 +1,149 @@
+# tests/test_registration.py
+
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import pytest
+
+BASE_URL = "http://127.0.0.1:5000"
+
+
+# ─── TC-01: Page Load ───────────────────────────────────────────
+class TestPageLoad:
+
+    def test_registration_page_loads(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        assert "register" in driver.title.lower() or "event" in driver.title.lower()
+
+    def test_form_fields_present(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        for field_id in ["name", "email", "phone", "event_date"]:
+            assert driver.find_element(By.ID, field_id).is_displayed()
+
+
+# ─── TC-02: Valid Submission ─────────────────────────────────────
+class TestValidSubmission:
+
+    def test_successful_registration(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys("Rahul Sharma")
+        driver.find_element(By.ID, "email").send_keys("rahul@example.com")
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2026-12-15")
+        driver.find_element(By.ID, "submit-btn").click()
+        wait = WebDriverWait(driver, 10)
+        success = wait.until(EC.presence_of_element_located((By.CLASS_NAME, "success-message")))
+        assert success.is_displayed()
+
+
+# ─── TC-03: Empty Form ───────────────────────────────────────────
+class TestEmptyFormValidation:
+
+    def test_submit_empty_form(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "submit-btn").click()
+        assert "/register" in driver.current_url
+
+    def test_empty_name_field(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "email").send_keys("test@example.com")
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2026-06-15")
+        driver.find_element(By.ID, "submit-btn").click()
+        name_field = driver.find_element(By.ID, "name")
+        msg = driver.execute_script("return arguments[0].validationMessage;", name_field)
+        assert msg != ""
+
+
+# ─── TC-04: Email Validation ─────────────────────────────────────
+class TestEmailValidation:
+
+    @pytest.mark.parametrize("invalid_email", [
+        "notanemail", "missing@domain", "@nodomain.com",
+        "spaces in@email.com", "double@@at.com",
+    ])
+    def test_invalid_email_formats(self, driver, invalid_email):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys("Test User")
+        email_field = driver.find_element(By.ID, "email")
+        email_field.send_keys(invalid_email)
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2026-06-15")
+        driver.find_element(By.ID, "submit-btn").click()
+        msg = driver.execute_script("return arguments[0].validationMessage;", email_field)
+        assert msg != ""
+
+
+# ─── TC-05: Phone Validation ─────────────────────────────────────
+class TestPhoneValidation:
+
+    @pytest.mark.parametrize("invalid_phone", [
+        "abc123", "123", "12345678901234",
+    ])
+    def test_invalid_phone(self, driver, invalid_phone):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys("Test User")
+        driver.find_element(By.ID, "email").send_keys("test@example.com")
+        driver.find_element(By.ID, "phone").send_keys(invalid_phone)
+        driver.find_element(By.ID, "event_date").send_keys("2026-06-15")
+        driver.find_element(By.ID, "submit-btn").click()
+        assert "/register" in driver.current_url
+
+
+# ─── TC-06: Date Validation ──────────────────────────────────────
+class TestDateValidation:
+
+    def test_past_date_rejected(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys("Test User")
+        driver.find_element(By.ID, "email").send_keys("test@example.com")
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2020-01-01")
+        driver.find_element(By.ID, "submit-btn").click()
+        assert "/register" in driver.current_url or \
+               len(driver.find_elements(By.CLASS_NAME, "error")) > 0
+
+    def test_future_date_accepted(self, driver):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys("Test User")
+        driver.find_element(By.ID, "email").send_keys("test@example.com")
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2026-12-31")
+        driver.find_element(By.ID, "submit-btn").click()
+        assert "error" not in driver.page_source.lower()
+
+
+# ─── TC-07: Security Inputs ──────────────────────────────────────
+class TestSecurityInputs:
+
+    @pytest.mark.parametrize("malicious_input", [
+        "'; DROP TABLE users; --",
+        "<script>alert('xss')</script>",
+        "admin' OR '1'='1",
+    ])
+    def test_malicious_name_input(self, driver, malicious_input):
+        driver.get(f"{BASE_URL}/register")
+        driver.find_element(By.ID, "name").send_keys(malicious_input)
+        driver.find_element(By.ID, "email").send_keys("test@example.com")
+        driver.find_element(By.ID, "phone").send_keys("9876543210")
+        driver.find_element(By.ID, "event_date").send_keys("2026-06-15")
+        driver.find_element(By.ID, "submit-btn").click()
+        assert "500" not in driver.title
+        assert "<script>" not in driver.page_source
+
+
+# ─── TC-08: Duplicate Registration ──────────────────────────────
+class TestDuplicateRegistration:
+
+    def test_duplicate_email_rejected(self, driver):
+        EMAIL = "duplicate@example.com"
+        for _ in range(2):
+            driver.get(f"{BASE_URL}/register")
+            driver.find_element(By.ID, "name").send_keys("Test User")
+            driver.find_element(By.ID, "email").send_keys(EMAIL)
+            driver.find_element(By.ID, "phone").send_keys("9876543210")
+            driver.find_element(By.ID, "event_date").send_keys("2026-06-15")
+            driver.find_element(By.ID, "submit-btn").click()
+        page = driver.page_source.lower()
+        assert "already registered" in page or "duplicate" in page or "exists" in page
